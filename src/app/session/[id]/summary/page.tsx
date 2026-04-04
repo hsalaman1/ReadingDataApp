@@ -6,6 +6,7 @@ import { STUDENTS } from '@/lib/constants';
 import { Session, SessionSection, Student, SessionReport } from '@/lib/types';
 import { getSession, getSectionsForSession, updateSession } from '@/lib/storage';
 import { generateReport } from '@/lib/report';
+import { exportAsWord, exportAsPdf } from '@/lib/export';
 
 const pctStr = (c: number, t: number) =>
   t === 0 ? '—' : `${Math.round((c / t) * 100)}%`;
@@ -296,13 +297,54 @@ export default function SummaryPage({ params }: { params: Promise<{ id: string }
           >
             {saved ? 'Report Saved ✓' : 'Save Report'}
           </button>
-          <button
-            onClick={exportJSON}
-            className="w-full py-4 rounded-xl border-none text-white text-base font-bold cursor-pointer tap-target"
-            style={{ background: '#3b82f6', boxShadow: '0 4px 12px rgba(59,130,246,0.3)' }}
+
+          {/* Export section */}
+          <div
+            className="rounded-xl px-4 py-3.5"
+            style={{ background: '#f8fafc', border: '1px solid #e2e8f0' }}
           >
-            Export Session Data (JSON)
-          </button>
+            <div className="text-xs font-semibold text-slate-500 mb-2.5">
+              Export Session
+            </div>
+            <div className="grid grid-cols-2 gap-2 mb-2">
+              <button
+                onClick={() => exportAsWord(report, session, sections, student, false)}
+                className="py-3 rounded-lg text-xs font-semibold cursor-pointer text-white"
+                style={{ background: '#3b82f6', border: 'none' }}
+              >
+                Word — Parent Note
+              </button>
+              <button
+                onClick={() => exportAsWord(report, session, sections, student, true)}
+                className="py-3 rounded-lg text-xs font-semibold cursor-pointer text-white"
+                style={{ background: '#1e40af', border: 'none' }}
+              >
+                Word — Detailed
+              </button>
+              <button
+                onClick={() => exportAsPdf(report, session, sections, student, false)}
+                className="py-3 rounded-lg text-xs font-semibold cursor-pointer text-white"
+                style={{ background: '#ef4444', border: 'none' }}
+              >
+                PDF — Parent Note
+              </button>
+              <button
+                onClick={() => exportAsPdf(report, session, sections, student, true)}
+                className="py-3 rounded-lg text-xs font-semibold cursor-pointer text-white"
+                style={{ background: '#b91c1c', border: 'none' }}
+              >
+                PDF — Detailed
+              </button>
+            </div>
+            <button
+              onClick={exportJSON}
+              className="w-full py-2.5 rounded-lg text-xs font-semibold cursor-pointer text-slate-600 bg-white"
+              style={{ border: '1px solid #e2e8f0' }}
+            >
+              Export Raw Data (JSON)
+            </button>
+          </div>
+
           <button
             onClick={saveAndClose}
             className="w-full py-3.5 rounded-xl text-slate-500 text-sm font-semibold cursor-pointer bg-white"

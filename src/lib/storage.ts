@@ -1,4 +1,4 @@
-import { Session, SessionSection } from './types';
+import { Session, SessionSection, LessonPlan } from './types';
 
 const SESSIONS_KEY = 'reading_app_sessions';
 const SECTIONS_KEY = 'reading_app_sections';
@@ -116,4 +116,51 @@ export function getLastSessionConfig(
   const lastSession = getLastSessionForStudent(studentId);
   if (!lastSession) return undefined;
   return getSectionsForSession(lastSession.id);
+}
+
+// Lesson Plans
+
+const LESSON_PLANS_KEY = 'reading_app_lesson_plans';
+
+export function getAllLessonPlans(): LessonPlan[] {
+  return getItem<LessonPlan[]>(LESSON_PLANS_KEY, []);
+}
+
+export function getLessonPlan(id: string): LessonPlan | undefined {
+  return getAllLessonPlans().find((p) => p.id === id);
+}
+
+export function getLessonPlansForStudent(studentId: string): LessonPlan[] {
+  return getAllLessonPlans()
+    .filter((p) => p.student_id === studentId)
+    .sort((a, b) => a.planned_date.localeCompare(b.planned_date));
+}
+
+export function getUpcomingPlansForStudent(studentId: string): LessonPlan[] {
+  return getLessonPlansForStudent(studentId).filter(
+    (p) => p.status === 'planned'
+  );
+}
+
+export function saveLessonPlan(plan: LessonPlan): void {
+  const plans = getAllLessonPlans();
+  const idx = plans.findIndex((p) => p.id === plan.id);
+  if (idx >= 0) {
+    plans[idx] = plan;
+  } else {
+    plans.push(plan);
+  }
+  setItem(LESSON_PLANS_KEY, plans);
+}
+
+export function updateLessonPlan(id: string, updates: Partial<LessonPlan>): void {
+  const plan = getLessonPlan(id);
+  if (plan) {
+    saveLessonPlan({ ...plan, ...updates });
+  }
+}
+
+export function deleteLessonPlan(id: string): void {
+  const plans = getAllLessonPlans().filter((p) => p.id !== id);
+  setItem(LESSON_PLANS_KEY, plans);
 }

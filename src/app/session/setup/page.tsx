@@ -3,33 +3,19 @@
 import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { v4 as uuidv4 } from 'uuid';
-import { STUDENTS, READING_LEVEL_SHORT } from '@/lib/constants';
-import { Student, SessionSection } from '@/lib/types';
-import { saveSession, saveSections, getLastSessionConfig } from '@/lib/storage';
+import { STUDENTS } from '@/lib/constants';
+import { Student, SessionSection, LessonPlanConfig, LessonPlan } from '@/lib/types';
+import {
+  saveSession,
+  saveSections,
+  getLastSessionConfig,
+  getUpcomingPlansForStudent,
+  updateLessonPlan,
+} from '@/lib/storage';
+import SessionConfigForm from '@/components/session-config-form';
 import Section from '@/components/section';
-import WordInput from '@/components/word-input';
 
-interface SetupConfig {
-  phonics1_level: string;
-  phonics1_lesson: string;
-  phonics1_skill: string;
-  phonics1_words: string[];
-  phonics2_level: string;
-  phonics2_lesson: string;
-  phonics2_skill: string;
-  phonics2_words: string[];
-  passage_title: string;
-  passage_skill: string;
-  passage_level: string;
-  ran_words: string[];
-  ran_phrases: string[];
-  comprehension_q1: string;
-  comprehension_q2: string;
-  comprehension_q3: string;
-  show_lesson2: boolean;
-}
-
-const defaultConfig: SetupConfig = {
+const defaultConfig: LessonPlanConfig = {
   phonics1_level: '',
   phonics1_lesson: '',
   phonics1_skill: '',
@@ -56,56 +42,73 @@ function SetupContent() {
 
   const [student, setStudent] = useState<Student | null>(null);
   const [sessionDate, setSessionDate] = useState(new Date().toISOString().split('T')[0]);
-  const [config, setConfig] = useState<SetupConfig>(defaultConfig);
+  const [config, setConfig] = useState<LessonPlanConfig>(defaultConfig);
+  const [availablePlans, setAvailablePlans] = useState<LessonPlan[]>([]);
+  const [loadedPlanId, setLoadedPlanId] = useState<string | null>(null);
+
+  const populateFromSections = (sections: SessionSection[]) => {
+    const newConfig = { ...defaultConfig };
+    let phonicsIndex = 0;
+    for (const section of sections) {
+      const c = section.config as Record<string, unknown>;
+      if (section.section_type === 'phonics_instruction') {
+        if (phonicsIndex === 0) {
+          newConfig.phonics1_level = (c.level as string) || '';
+          newConfig.phonics1_lesson = (c.lesson as string) || '';
+          newConfig.phonics1_skill = (c.skill as string) || '';
+          newConfig.phonics1_words = (c.words as string[]) || [];
+        } else {
+          newConfig.phonics2_level = (c.level as string) || '';
+          newConfig.phonics2_lesson = (c.lesson as string) || '';
+          newConfig.phonics2_skill = (c.skill as string) || '';
+          newConfig.phonics2_words = (c.words as string[]) || [];
+          newConfig.show_lesson2 = true;
+        }
+        phonicsIndex++;
+      }
+      if (section.section_type === 'passage_running_record') {
+        newConfig.passage_title = (c.passage_title as string) || '';
+        newConfig.passage_skill = (c.skill as string) || '';
+        newConfig.passage_level = (c.level as string) || '';
+      }
+      if (section.section_type === 'fluency_ran_words') {
+        newConfig.ran_words = (c.words as string[]) || [];
+      }
+      if (section.section_type === 'fluency_ran_phrases') {
+        newConfig.ran_phrases = (c.phrases as string[]) || [];
+      }
+      if (section.section_type === 'comprehension') {
+        const q = c.questions as Record<string, string> | undefined;
+        if (q) {
+          newConfig.comprehension_q1 = q.concrete || '';
+          newConfig.comprehension_q2 = q.inference || '';
+          newConfig.comprehension_q3 = q.evaluate || '';
+        }
+      }
+    }
+    return newConfig;
+  };
 
   useEffect(() => {
     const found = STUDENTS.find((s) => s.id === studentId);
     if (found) {
       setStudent(found);
-      // Try to pre-populate from last session
+      // Check for available lesson plans
+      const plans = getUpcomingPlansForStudent(found.id);
+      setAvailablePlans(plans);
+      // Pre-populate from last session
       const lastSections = getLastSessionConfig(found.id);
       if (lastSections) {
-        const newConfig = { ...defaultConfig };
-        for (const section of lastSections) {
-          const c = section.config as Record<string, unknown>;
-          if (section.section_type === 'phonics_instruction' && section.section_order <= 1) {
-            if (section.section_order === 0) {
-              newConfig.phonics1_level = (c.level as string) || '';
-              newConfig.phonics1_lesson = (c.lesson as string) || '';
-              newConfig.phonics1_skill = (c.skill as string) || '';
-              newConfig.phonics1_words = (c.words as string[]) || [];
-            } else {
-              newConfig.phonics2_level = (c.level as string) || '';
-              newConfig.phonics2_lesson = (c.lesson as string) || '';
-              newConfig.phonics2_skill = (c.skill as string) || '';
-              newConfig.phonics2_words = (c.words as string[]) || [];
-              newConfig.show_lesson2 = true;
-            }
-          }
-          if (section.section_type === 'passage_running_record') {
-            newConfig.passage_title = (c.passage_title as string) || '';
-            newConfig.passage_skill = (c.skill as string) || '';
-            newConfig.passage_level = (c.level as string) || '';
-          }
-          if (section.section_type === 'fluency_ran_words') {
-            newConfig.ran_words = (c.words as string[]) || [];
-          }
-          if (section.section_type === 'fluency_ran_phrases') {
-            newConfig.ran_phrases = (c.phrases as string[]) || [];
-          }
-          if (section.section_type === 'comprehension') {
-            const q = c.questions as Record<string, string> | undefined;
-            if (q) {
-              newConfig.comprehension_q1 = q.concrete || '';
-              newConfig.comprehension_q2 = q.inference || '';
-              newConfig.comprehension_q3 = q.evaluate || '';
-            }
-          }
-        }
-        setConfig(newConfig);
+        setConfig(populateFromSections(lastSections));
       }
     }
   }, [studentId]);
+
+  const loadPlan = (plan: LessonPlan) => {
+    setConfig(plan.config);
+    setSessionDate(plan.planned_date);
+    setLoadedPlanId(plan.id);
+  };
 
   if (!student) {
     return (
@@ -253,6 +256,11 @@ function SetupContent() {
     });
     saveSections(sections);
 
+    // Mark lesson plan as used if one was loaded
+    if (loadedPlanId) {
+      updateLessonPlan(loadedPlanId, { status: 'used', used_session_id: sessionId });
+    }
+
     router.push(`/session/${sessionId}/collect`);
   };
 
@@ -281,6 +289,43 @@ function SetupContent() {
 
         <h2 className="font-heading text-xl text-slate-900 mb-5">Session Setup</h2>
 
+        {/* Lesson Plan Banner */}
+        {availablePlans.length > 0 && (
+          <div
+            className="rounded-xl px-4 py-3.5 mb-5"
+            style={{ background: '#eff6ff', border: '1px solid #bfdbfe' }}
+          >
+            <div className="font-semibold text-sm mb-2" style={{ color: '#1e40af' }}>
+              Lesson Plans Available
+            </div>
+            <div className="grid gap-2">
+              {availablePlans.map((plan) => (
+                <button
+                  key={plan.id}
+                  onClick={() => loadPlan(plan)}
+                  className={`w-full text-left px-3 py-2.5 rounded-lg text-sm cursor-pointer ${
+                    loadedPlanId === plan.id
+                      ? 'text-white font-semibold'
+                      : 'bg-white text-slate-700'
+                  }`}
+                  style={{
+                    border: loadedPlanId === plan.id ? 'none' : '1px solid #dbeafe',
+                    background: loadedPlanId === plan.id ? '#3b82f6' : undefined,
+                  }}
+                >
+                  <span>{plan.planned_date}</span>
+                  {plan.label && (
+                    <span className="ml-2 opacity-75">— {plan.label}</span>
+                  )}
+                  {loadedPlanId === plan.id && (
+                    <span className="ml-2">✓ Loaded</span>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Date */}
         <Section title="Session Date" color="#6366f1">
           <input
@@ -292,166 +337,11 @@ function SetupContent() {
           />
         </Section>
 
-        {/* Phonics Lesson 1 */}
-        <Section title="Phonics Instruction — Lesson 1" color="#8b5cf6">
-          <div className="grid gap-2.5">
-            <input
-              placeholder="Level (e.g., I54)"
-              value={config.phonics1_level}
-              onChange={(e) => setConfig((p) => ({ ...p, phonics1_level: e.target.value }))}
-              className={inputClass}
-              style={inputStyle}
-            />
-            <input
-              placeholder="Lesson (e.g., P/133)"
-              value={config.phonics1_lesson}
-              onChange={(e) => setConfig((p) => ({ ...p, phonics1_lesson: e.target.value }))}
-              className={inputClass}
-              style={inputStyle}
-            />
-            <input
-              placeholder="Skill (e.g., ed, ing, st, sp)"
-              value={config.phonics1_skill}
-              onChange={(e) => setConfig((p) => ({ ...p, phonics1_skill: e.target.value }))}
-              className={inputClass}
-              style={inputStyle}
-            />
-            <div className="text-xs font-semibold text-slate-500">Words:</div>
-            <WordInput
-              words={config.phonics1_words}
-              onWordsChange={(w) => setConfig((p) => ({ ...p, phonics1_words: w }))}
-            />
-          </div>
-        </Section>
-
-        {/* Phonics Lesson 2 toggle */}
-        {!config.show_lesson2 ? (
-          <button
-            onClick={() => setConfig((p) => ({ ...p, show_lesson2: true }))}
-            className="w-full py-2.5 rounded-lg mb-4 text-purple-500 text-sm font-semibold cursor-pointer bg-white"
-            style={{ border: '1px dashed #a78bfa' }}
-          >
-            + Add Phonics Lesson 2
-          </button>
-        ) : (
-          <Section title="Phonics Instruction — Lesson 2 (Optional)" color="#a78bfa">
-            <div className="grid gap-2.5">
-              <input
-                placeholder="Level"
-                value={config.phonics2_level}
-                onChange={(e) => setConfig((p) => ({ ...p, phonics2_level: e.target.value }))}
-                className={inputClass}
-                style={inputStyle}
-              />
-              <input
-                placeholder="Lesson"
-                value={config.phonics2_lesson}
-                onChange={(e) => setConfig((p) => ({ ...p, phonics2_lesson: e.target.value }))}
-                className={inputClass}
-                style={inputStyle}
-              />
-              <input
-                placeholder="Skill"
-                value={config.phonics2_skill}
-                onChange={(e) => setConfig((p) => ({ ...p, phonics2_skill: e.target.value }))}
-                className={inputClass}
-                style={inputStyle}
-              />
-              <WordInput
-                words={config.phonics2_words}
-                onWordsChange={(w) => setConfig((p) => ({ ...p, phonics2_words: w }))}
-              />
-            </div>
-          </Section>
-        )}
-
-        {/* Fluency Passage */}
-        <Section title="Fluency Passage" color="#0ea5e9">
-          <div className="grid gap-2.5">
-            <input
-              placeholder="Passage title"
-              value={config.passage_title}
-              onChange={(e) => setConfig((p) => ({ ...p, passage_title: e.target.value }))}
-              className={inputClass}
-              style={inputStyle}
-            />
-            <div className="flex gap-2.5">
-              <input
-                placeholder="Skill (e.g., aw)"
-                value={config.passage_skill}
-                onChange={(e) => setConfig((p) => ({ ...p, passage_skill: e.target.value }))}
-                className="flex-1 px-3.5 py-2.5 rounded-lg text-sm"
-                style={inputStyle}
-              />
-              <input
-                placeholder="Level"
-                value={config.passage_level}
-                onChange={(e) => setConfig((p) => ({ ...p, passage_level: e.target.value }))}
-                className="px-3.5 py-2.5 rounded-lg text-sm"
-                style={{ ...inputStyle, width: '80px' }}
-              />
-            </div>
-            <div className="text-xs font-semibold text-slate-500">RAN Words:</div>
-            <WordInput
-              words={config.ran_words}
-              onWordsChange={(w) => setConfig((p) => ({ ...p, ran_words: w }))}
-              placeholder="Add RAN words"
-            />
-            <div className="text-xs font-semibold text-slate-500 mt-1.5">RAN Phrases:</div>
-            <WordInput
-              words={config.ran_phrases}
-              onWordsChange={(w) => setConfig((p) => ({ ...p, ran_phrases: w }))}
-              placeholder="Add a phrase"
-            />
-          </div>
-        </Section>
-
-        {/* Comprehension (T/F only) */}
-        {isTF && (
-          <Section title="Comprehension Questions" color="#10b981">
-            <div className="grid gap-2.5">
-              <input
-                placeholder="Concrete question"
-                value={config.comprehension_q1}
-                onChange={(e) =>
-                  setConfig((p) => ({ ...p, comprehension_q1: e.target.value }))
-                }
-                className={inputClass}
-                style={inputStyle}
-              />
-              <input
-                placeholder="Inference question"
-                value={config.comprehension_q2}
-                onChange={(e) =>
-                  setConfig((p) => ({ ...p, comprehension_q2: e.target.value }))
-                }
-                className={inputClass}
-                style={inputStyle}
-              />
-              <input
-                placeholder="Evaluate/Conclusion question"
-                value={config.comprehension_q3}
-                onChange={(e) =>
-                  setConfig((p) => ({ ...p, comprehension_q3: e.target.value }))
-                }
-                className={inputClass}
-                style={inputStyle}
-              />
-            </div>
-          </Section>
-        )}
-
-        {/* E/E sight word note */}
-        {isEE && (
-          <div
-            className="rounded-xl px-4 py-3 mb-4 text-xs"
-            style={{ background: '#fffbeb', border: '1px solid #fde68a', color: '#92400e' }}
-          >
-            <strong>Sight Words:</strong> All 100 Fry words will be available during the
-            session. Screen them first, then errors auto-populate your working set for error
-            correction.
-          </div>
-        )}
+        <SessionConfigForm
+          config={config}
+          onConfigChange={setConfig}
+          readingLevel={student.reading_level}
+        />
 
         <button
           onClick={startSession}

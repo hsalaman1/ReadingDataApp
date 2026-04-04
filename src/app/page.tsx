@@ -1,10 +1,21 @@
 'use client';
 
+import { useState, useEffect } from 'react';
 import { STUDENTS, READING_LEVEL_LABELS, READING_LEVEL_SHORT } from '@/lib/constants';
 import { useRouter } from 'next/navigation';
+import { getUpcomingPlansForStudent } from '@/lib/storage';
 
 export default function Home() {
   const router = useRouter();
+  const [planCounts, setPlanCounts] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    const counts: Record<string, number> = {};
+    for (const s of STUDENTS) {
+      counts[s.id] = getUpcomingPlansForStudent(s.id).length;
+    }
+    setPlanCounts(counts);
+  }, []);
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -32,7 +43,17 @@ export default function Home() {
               }}
             >
               <div className="text-left">
-                <div className="font-heading text-xl text-slate-900">{student.name}</div>
+                <div className="font-heading text-xl text-slate-900">
+                  {student.name}
+                  {(planCounts[student.id] || 0) > 0 && (
+                    <span
+                      className="ml-2 px-1.5 py-0.5 rounded-full text-xs font-semibold align-middle"
+                      style={{ background: '#dbeafe', color: '#1e40af' }}
+                    >
+                      {planCounts[student.id]} plan{planCounts[student.id] > 1 ? 's' : ''}
+                    </span>
+                  )}
+                </div>
                 <div className="text-xs text-slate-500 mt-0.5">
                   {READING_LEVEL_LABELS[student.reading_level]}
                 </div>
@@ -52,7 +73,13 @@ export default function Home() {
           ))}
         </div>
 
-        <div className="mt-8 text-center">
+        <div className="mt-8 flex justify-center gap-6">
+          <button
+            onClick={() => router.push('/plans')}
+            className="text-xs text-slate-400 cursor-pointer bg-transparent border-none underline"
+          >
+            Plan Lessons
+          </button>
           <button
             onClick={() => router.push('/history')}
             className="text-xs text-slate-400 cursor-pointer bg-transparent border-none underline"
