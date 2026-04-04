@@ -1,0 +1,35 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-background: #f8fafc;
+  --color-foreground: #0f172a;
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+}
+
+.font-heading {
+  font-family: 'Source Serif 4', Georgia, serif;
+  font-weight: 700;
+}
+
+.font-data {
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.tap-target {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.tap-target-sm {
+  min-width: 28px;
+  min-height: 28px;
+}
+
+.tap-target-md {
+  min-width: 30px;
+  min-height: 30px;
+}
