@@ -81,6 +81,42 @@ export interface ComprehensionConfig {
   };
 }
 
+// Lesson Planning
+
+export interface LessonPlanConfig {
+  phonics1_level: string;
+  phonics1_lesson: string;
+  phonics1_skill: string;
+  phonics1_words: string[];
+  phonics2_level: string;
+  phonics2_lesson: string;
+  phonics2_skill: string;
+  phonics2_words: string[];
+  show_lesson2: boolean;
+  passage_title: string;
+  passage_skill: string;
+  passage_level: string;
+  ran_words: string[];
+  ran_phrases: string[];
+  comprehension_q1: string;
+  comprehension_q2: string;
+  comprehension_q3: string;
+}
+
+export interface LessonPlan {
+  id: string;
+  student_id: string;
+  planned_date: string; // YYYY-MM-DD
+  created_at: string;   // YYYY-MM-DD
+  updated_at: string;   // YYYY-MM-DD
+  status: 'planned' | 'used';
+  used_session_id?: string;
+  label?: string;
+  config: LessonPlanConfig;
+}
+
+// Reports
+
 export interface SessionReport {
   generated_at: string;
   student: {
