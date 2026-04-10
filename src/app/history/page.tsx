@@ -2,7 +2,7 @@
 
 import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { STUDENTS, READING_LEVEL_SHORT } from '@/lib/constants';
+import { STUDENTS } from '@/lib/constants';
 import { Session } from '@/lib/types';
 import { getSessionsForStudent, getAllSessions } from '@/lib/storage';
 
@@ -99,19 +99,6 @@ function HistoryContent() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    {stu && (
-                      <span
-                        className="px-2 py-0.5 rounded-full text-xs font-semibold"
-                        style={{
-                          background:
-                            stu.reading_level === 'emergent_early' ? '#fef3c7' : '#dbeafe',
-                          color:
-                            stu.reading_level === 'emergent_early' ? '#92400e' : '#1e40af',
-                        }}
-                      >
-                        {READING_LEVEL_SHORT[stu.reading_level]}
-                      </span>
-                    )}
                     <span
                       className="w-2 h-2 rounded-full"
                       style={{

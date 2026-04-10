@@ -7,18 +7,14 @@ import WordInput from '@/components/word-input';
 interface SessionConfigFormProps {
   config: LessonPlanConfig;
   onConfigChange: (config: LessonPlanConfig) => void;
-  readingLevel: 'emergent_early' | 'transitional_fluent';
   readOnly?: boolean;
 }
 
 export default function SessionConfigForm({
   config,
   onConfigChange,
-  readingLevel,
   readOnly = false,
 }: SessionConfigFormProps) {
-  const isEE = readingLevel === 'emergent_early';
-  const isTF = readingLevel === 'transitional_fluent';
   const inputClass = 'w-full px-3.5 py-2.5 rounded-lg text-sm';
   const inputStyle = { border: '1px solid #cbd5e1' };
 
@@ -162,6 +158,29 @@ export default function SessionConfigForm({
               readOnly={readOnly}
             />
           </div>
+          {readOnly ? (
+            config.passage_text ? (
+              <div
+                className="rounded-lg px-3.5 py-2.5 text-sm text-slate-700 whitespace-pre-wrap"
+                style={{ background: '#f8fafc', border: '1px solid #e2e8f0' }}
+              >
+                {config.passage_text}
+              </div>
+            ) : null
+          ) : (
+            <textarea
+              placeholder="Paste or type the reading passage here..."
+              value={config.passage_text || ''}
+              onChange={(e) => update({ passage_text: e.target.value })}
+              className="w-full min-h-28 px-3.5 py-2.5 rounded-lg text-sm resize-y"
+              style={{ border: '1px solid #cbd5e1', fontFamily: 'inherit', boxSizing: 'border-box' }}
+            />
+          )}
+          {config.passage_text && (
+            <div className="text-xs text-slate-400">
+              {config.passage_text.split(/\s+/).filter(Boolean).length} words in passage
+            </div>
+          )}
           <div className="text-xs font-semibold text-slate-500">RAN Words:</div>
           {readOnly ? (
             <div className="flex flex-wrap gap-1.5">
@@ -203,49 +222,45 @@ export default function SessionConfigForm({
         </div>
       </Section>
 
-      {/* Comprehension (T/F only) */}
-      {isTF && (
-        <Section title="Comprehension Questions" color="#10b981">
-          <div className="grid gap-2.5">
-            <input
-              placeholder="Concrete question"
-              value={config.comprehension_q1}
-              onChange={(e) => update({ comprehension_q1: e.target.value })}
-              className={inputClass}
-              style={inputStyle}
-              readOnly={readOnly}
-            />
-            <input
-              placeholder="Inference question"
-              value={config.comprehension_q2}
-              onChange={(e) => update({ comprehension_q2: e.target.value })}
-              className={inputClass}
-              style={inputStyle}
-              readOnly={readOnly}
-            />
-            <input
-              placeholder="Evaluate/Conclusion question"
-              value={config.comprehension_q3}
-              onChange={(e) => update({ comprehension_q3: e.target.value })}
-              className={inputClass}
-              style={inputStyle}
-              readOnly={readOnly}
-            />
-          </div>
-        </Section>
-      )}
-
-      {/* E/E sight word note */}
-      {isEE && (
-        <div
-          className="rounded-xl px-4 py-3 mb-4 text-xs"
-          style={{ background: '#fffbeb', border: '1px solid #fde68a', color: '#92400e' }}
-        >
-          <strong>Sight Words:</strong> All 100 Fry words will be available during the
-          session. Screen them first, then errors auto-populate your working set for error
-          correction.
+      {/* Comprehension Questions */}
+      <Section title="Comprehension Questions" color="#10b981">
+        <div className="grid gap-2.5">
+          <input
+            placeholder="Concrete question"
+            value={config.comprehension_q1}
+            onChange={(e) => update({ comprehension_q1: e.target.value })}
+            className={inputClass}
+            style={inputStyle}
+            readOnly={readOnly}
+          />
+          <input
+            placeholder="Inference question"
+            value={config.comprehension_q2}
+            onChange={(e) => update({ comprehension_q2: e.target.value })}
+            className={inputClass}
+            style={inputStyle}
+            readOnly={readOnly}
+          />
+          <input
+            placeholder="Evaluate/Conclusion question"
+            value={config.comprehension_q3}
+            onChange={(e) => update({ comprehension_q3: e.target.value })}
+            className={inputClass}
+            style={inputStyle}
+            readOnly={readOnly}
+          />
         </div>
-      )}
+      </Section>
+
+      {/* Sight word note */}
+      <div
+        className="rounded-xl px-4 py-3 mb-4 text-xs"
+        style={{ background: '#fffbeb', border: '1px solid #fde68a', color: '#92400e' }}
+      >
+        <strong>Sight Words:</strong> All 100 Fry words will be available during the
+        session. Screen them first, then errors auto-populate your working set for error
+        correction.
+      </div>
     </>
   );
 }

@@ -48,16 +48,8 @@ export const SECTION_COLORS: Record<string, string> = {
   metadata: '#6366f1',       // indigo
 };
 
-export const EMERGENT_EARLY_SECTIONS: SectionType[] = [
+export const ALL_SECTIONS: SectionType[] = [
   'sight_word_screening',
-  'phonics_instruction',
-  'fluency_ran_words',
-  'fluency_ran_phrases',
-  'passage_running_record',
-  'vocabulary',
-];
-
-export const TRANSITIONAL_FLUENT_SECTIONS: SectionType[] = [
   'phonics_instruction',
   'fluency_ran_words',
   'fluency_ran_phrases',
@@ -65,6 +57,10 @@ export const TRANSITIONAL_FLUENT_SECTIONS: SectionType[] = [
   'comprehension',
   'vocabulary',
 ];
+
+export const EMERGENT_EARLY_SECTIONS: SectionType[] = ALL_SECTIONS;
+
+export const TRANSITIONAL_FLUENT_SECTIONS: SectionType[] = ALL_SECTIONS;
 
 export const READING_LEVEL_LABELS: Record<string, string> = {
   emergent_early: 'Emergent & Early Reader',

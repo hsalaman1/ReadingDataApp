@@ -2,7 +2,7 @@ export interface Student {
   id: string;
   name: string;
   initials: string;
-  reading_level: 'emergent_early' | 'transitional_fluent';
+  reading_level?: 'emergent_early' | 'transitional_fluent';
   is_active: boolean;
 }
 
@@ -71,6 +71,7 @@ export interface PassageConfig {
   passage_title: string;
   skill: string;
   level: string;
+  passage_text?: string;
 }
 
 export interface ComprehensionConfig {
@@ -96,6 +97,7 @@ export interface LessonPlanConfig {
   passage_title: string;
   passage_skill: string;
   passage_level: string;
+  passage_text: string;
   ran_words: string[];
   ran_phrases: string[];
   comprehension_q1: string;
@@ -144,6 +146,11 @@ export interface SessionReport {
       title: string;
       reads: PassageRead[];
       growth_wcpm: number;
+      passage_text?: string;
+      error_details?: {
+        read_label: string;
+        error_words: string[];
+      }[];
     };
     ran_words?: {
       accuracy_pct: number;

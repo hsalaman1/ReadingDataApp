@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { v4 as uuidv4 } from 'uuid';
-import { STUDENTS, READING_LEVEL_SHORT } from '@/lib/constants';
+import { STUDENTS } from '@/lib/constants';
 import { LessonPlan } from '@/lib/types';
 import { getAllLessonPlans } from '@/lib/storage';
 
@@ -21,7 +21,6 @@ export default function PlansPage() {
     ? plans.filter((p) => p.student_id === selectedStudent)
     : plans;
 
-  // Sort: planned first (by date ascending), then used (by date descending)
   const sorted = [...filtered].sort((a, b) => {
     if (a.status === 'planned' && b.status !== 'planned') return -1;
     if (a.status !== 'planned' && b.status === 'planned') return 1;
@@ -113,19 +112,6 @@ export default function PlansPage() {
                     )}
                   </div>
                   <div className="flex items-center gap-2 ml-3">
-                    {stu && (
-                      <span
-                        className="px-2 py-0.5 rounded-full text-xs font-semibold"
-                        style={{
-                          background:
-                            stu.reading_level === 'emergent_early' ? '#fef3c7' : '#dbeafe',
-                          color:
-                            stu.reading_level === 'emergent_early' ? '#92400e' : '#1e40af',
-                        }}
-                      >
-                        {READING_LEVEL_SHORT[stu.reading_level]}
-                      </span>
-                    )}
                     {plan.status === 'used' ? (
                       <span
                         className="px-2 py-0.5 rounded-full text-xs font-semibold"
@@ -160,7 +146,7 @@ export default function PlansPage() {
           </div>
         )}
 
-        {/* Create new plan - student selection */}
+        {/* Create new plan */}
         <div className="mt-4">
           <div className="text-xs font-semibold text-slate-500 mb-2 text-center">
             Create a new plan
@@ -180,15 +166,10 @@ export default function PlansPage() {
                   + Plan for {student.name}
                 </span>
                 <span
-                  className="px-2 py-0.5 rounded-full text-xs font-semibold"
-                  style={{
-                    background:
-                      student.reading_level === 'emergent_early' ? '#fef3c7' : '#dbeafe',
-                    color:
-                      student.reading_level === 'emergent_early' ? '#92400e' : '#1e40af',
-                  }}
+                  className="text-sm font-semibold"
+                  style={{ color: '#3b82f6' }}
                 >
-                  {READING_LEVEL_SHORT[student.reading_level]}
+                  →
                 </span>
               </button>
             ))}

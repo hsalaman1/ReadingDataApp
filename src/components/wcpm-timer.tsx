@@ -19,7 +19,9 @@ const pct = (c: number, t: number) =>
 
 export default function WCPMTimer({ label, data, onDataChange }: WCPMTimerProps) {
   const [running, setRunning] = useState(false);
-  const [elapsed, setElapsed] = useState(0);
+  const [elapsed, setElapsed] = useState(data.time_seconds || 0);
+  const [editingTime, setEditingTime] = useState(false);
+  const [timeInput, setTimeInput] = useState('');
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const startRef = useRef<number | null>(null);
 
@@ -34,7 +36,9 @@ export default function WCPMTimer({ label, data, onDataChange }: WCPMTimerProps)
   const stopTimer = useCallback(() => {
     setRunning(false);
     if (intervalRef.current) clearInterval(intervalRef.current);
-    onDataChange({ ...data, time_seconds: Math.round(elapsed) });
+    const rounded = Math.round(elapsed);
+    setElapsed(rounded);
+    onDataChange({ ...data, time_seconds: rounded });
   }, [elapsed, data, onDataChange]);
 
   const resetTimer = useCallback(() => {
@@ -43,6 +47,26 @@ export default function WCPMTimer({ label, data, onDataChange }: WCPMTimerProps)
     setElapsed(0);
     onDataChange({ ...data, time_seconds: 0 });
   }, [data, onDataChange]);
+
+  const openTimeEditor = () => {
+    const mins = Math.floor(elapsed / 60);
+    const secs = Math.floor(elapsed % 60);
+    setTimeInput(`${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`);
+    setEditingTime(true);
+  };
+
+  const applyTimeEdit = () => {
+    const parts = timeInput.split(':');
+    let totalSeconds = 0;
+    if (parts.length === 2) {
+      totalSeconds = (parseInt(parts[0]) || 0) * 60 + (parseInt(parts[1]) || 0);
+    } else {
+      totalSeconds = parseInt(timeInput) || 0;
+    }
+    setElapsed(totalSeconds);
+    setEditingTime(false);
+    onDataChange({ ...data, time_seconds: totalSeconds });
+  };
 
   useEffect(() => {
     return () => {
@@ -66,16 +90,51 @@ export default function WCPMTimer({ label, data, onDataChange }: WCPMTimerProps)
         </div>
       )}
       <div className="flex items-center gap-3 mb-3 flex-wrap">
-        <div
-          className="font-data font-bold"
-          style={{
-            fontSize: '32px',
-            color: running ? '#0369a1' : '#334155',
-            minWidth: '100px',
-          }}
-        >
-          {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
-        </div>
+        {editingTime ? (
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={timeInput}
+              onChange={(e) => setTimeInput(e.target.value)}
+              placeholder="MM:SS"
+              className="w-20 px-2 py-1.5 rounded-md text-center font-data font-bold text-lg"
+              style={{ border: '1px solid #0369a1' }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') applyTimeEdit();
+                if (e.key === 'Escape') setEditingTime(false);
+              }}
+              autoFocus
+            />
+            <button
+              onClick={applyTimeEdit}
+              className="px-3 py-1.5 rounded-lg border-none text-white font-semibold text-xs cursor-pointer"
+              style={{ background: '#0369a1' }}
+            >
+              Set
+            </button>
+            <button
+              onClick={() => setEditingTime(false)}
+              className="px-3 py-1.5 rounded-lg bg-white text-slate-500 font-semibold text-xs cursor-pointer"
+              style={{ border: '1px solid #cbd5e1' }}
+            >
+              Cancel
+            </button>
+          </div>
+        ) : (
+          <button
+            onClick={openTimeEditor}
+            className="font-data font-bold bg-transparent border-none cursor-pointer p-0"
+            style={{
+              fontSize: '32px',
+              color: running ? '#0369a1' : '#334155',
+              minWidth: '100px',
+            }}
+            title="Tap to edit time"
+            disabled={running}
+          >
+            {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
+          </button>
+        )}
         <button
           onClick={running ? stopTimer : startTimer}
           className="tap-target px-5 py-2 rounded-lg border-none text-white font-bold text-sm cursor-pointer"

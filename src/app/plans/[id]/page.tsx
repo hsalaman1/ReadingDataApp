@@ -28,6 +28,7 @@ const defaultConfig: LessonPlanConfig = {
   passage_title: '',
   passage_skill: '',
   passage_level: '',
+  passage_text: '',
   ran_words: [],
   ran_phrases: [],
   comprehension_q1: '',
@@ -54,27 +55,24 @@ function PlanEditContent({ planId }: { planId: string }) {
     const existing = getLessonPlan(planId);
     if (existing) {
       setPlan(existing);
-      setConfig(existing.config);
+      setConfig({ ...defaultConfig, ...existing.config });
       setPlannedDate(existing.planned_date);
       setLabel(existing.label || '');
       const stu = STUDENTS.find((s) => s.id === existing.student_id);
       setStudent(stu || null);
     } else if (studentIdParam) {
-      // New plan
       setIsNew(true);
       const stu = STUDENTS.find((s) => s.id === studentIdParam);
       setStudent(stu || null);
-      // Default to tomorrow
       const tomorrow = new Date();
       tomorrow.setDate(tomorrow.getDate() + 1);
       setPlannedDate(tomorrow.toISOString().split('T')[0]);
 
-      // Pre-populate from most recent plan or last session
       if (stu) {
         const existingPlans = getUpcomingPlansForStudent(stu.id);
         if (existingPlans.length > 0) {
           const lastPlan = existingPlans[existingPlans.length - 1];
-          setConfig(lastPlan.config);
+          setConfig({ ...defaultConfig, ...lastPlan.config });
         } else {
           const lastSections = getLastSessionConfig(stu.id);
           if (lastSections) {
@@ -101,6 +99,7 @@ function PlanEditContent({ planId }: { planId: string }) {
                 newConfig.passage_title = (c.passage_title as string) || '';
                 newConfig.passage_skill = (c.skill as string) || '';
                 newConfig.passage_level = (c.level as string) || '';
+                newConfig.passage_text = (c.passage_text as string) || '';
               }
               if (section.section_type === 'fluency_ran_words') {
                 newConfig.ran_words = (c.words as string[]) || [];
@@ -133,7 +132,6 @@ function PlanEditContent({ planId }: { planId: string }) {
   }
 
   const isUsed = plan?.status === 'used';
-  const isEE = student.reading_level === 'emergent_early';
 
   const handleSave = () => {
     const today = new Date().toISOString().split('T')[0];
@@ -162,12 +160,6 @@ function PlanEditContent({ planId }: { planId: string }) {
     const newId = uuidv4();
     const today = new Date().toISOString().split('T')[0];
     const copiedConfig = { ...config };
-    // Clear comprehension if copying to E/E student
-    if (targetStudent.reading_level === 'emergent_early') {
-      copiedConfig.comprehension_q1 = '';
-      copiedConfig.comprehension_q2 = '';
-      copiedConfig.comprehension_q3 = '';
-    }
     const newPlan: LessonPlan = {
       id: newId,
       student_id: targetStudentId,
@@ -216,9 +208,6 @@ function PlanEditContent({ planId }: { planId: string }) {
           </button>
           <div className="text-right">
             <div className="font-heading text-lg text-slate-900">{student.name}</div>
-            <div className="text-xs text-slate-500">
-              {isEE ? 'Emergent & Early' : 'Transitional & Fluent'}
-            </div>
           </div>
         </div>
 
@@ -262,7 +251,6 @@ function PlanEditContent({ planId }: { planId: string }) {
         <SessionConfigForm
           config={config}
           onConfigChange={setConfig}
-          readingLevel={student.reading_level}
           readOnly={isUsed}
         />
 

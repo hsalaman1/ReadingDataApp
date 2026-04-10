@@ -21,7 +21,7 @@ export function generateReport(
     generated_at: new Date().toISOString(),
     student: {
       initials: student.initials,
-      reading_level: student.reading_level,
+      reading_level: student.reading_level || '',
     },
     session_date: session.session_date,
     sections: {
@@ -100,7 +100,11 @@ export function generateReport(
           total_words: string;
           errors: string;
           time_seconds: number;
+          error_words?: number[];
         }[];
+
+        const passageTextRaw = (cfg.passage_text as string) || '';
+        const passageWords = passageTextRaw.split(/\s+/).filter(Boolean);
 
         const passageReads = reads
           .map((r) => {
@@ -124,10 +128,20 @@ export function generateReport(
             passageReads.length >= 2
               ? passageReads[1].wcpm - passageReads[0].wcpm
               : 0;
+
+          const errorDetails = reads
+            .filter((r) => r.error_words && r.error_words.length > 0)
+            .map((r) => ({
+              read_label: r.label,
+              error_words: (r.error_words || []).map((idx) => passageWords[idx] || `word-${idx}`),
+            }));
+
           report.sections.passage = {
             title: (cfg.passage_title as string) || '',
             reads: passageReads,
             growth_wcpm: growth,
+            ...(passageTextRaw ? { passage_text: passageTextRaw } : {}),
+            ...(errorDetails.length > 0 ? { error_details: errorDetails } : {}),
           };
         }
         break;

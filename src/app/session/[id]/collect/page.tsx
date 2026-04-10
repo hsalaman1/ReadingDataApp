@@ -9,6 +9,7 @@ import Section from '@/components/section';
 import TrialGrid from '@/components/trial-grid';
 import PhraseGrid from '@/components/phrase-grid';
 import WCPMTimer from '@/components/wcpm-timer';
+import PassageReader from '@/components/passage-reader';
 import SightWordAssessment from '@/components/sight-word-assessment';
 import SaveIndicator from '@/components/save-indicator';
 
@@ -96,9 +97,6 @@ export default function CollectPage({ params }: { params: Promise<{ id: string }
     );
   }
 
-  const isEE = student.reading_level === 'emergent_early';
-  const isTF = student.reading_level === 'transitional_fluent';
-
   // Find sections by type
   const sightWordSection = sections.find((s) => s.section_type === 'sight_word_screening');
   const phonicsSections = sections.filter((s) => s.section_type === 'phonics_instruction');
@@ -106,7 +104,9 @@ export default function CollectPage({ params }: { params: Promise<{ id: string }
   const ranPhrasesSection = sections.find((s) => s.section_type === 'fluency_ran_phrases');
   const passageSection = sections.find((s) => s.section_type === 'passage_running_record');
   const comprehensionSection = sections.find((s) => s.section_type === 'comprehension');
-  const vocabularySection = sections.find((s) => s.section_type === 'vocabulary');
+
+  const passageText = ((passageSection?.config as Record<string, unknown>)?.passage_text as string) || '';
+  const hasPassageText = passageText.trim().length > 0;
 
   // Sight word badge
   const sw = sightWordSection?.data as Record<string, unknown> | undefined;
@@ -147,21 +147,19 @@ export default function CollectPage({ params }: { params: Promise<{ id: string }
       </div>
 
       <div style={{ maxWidth: '700px' }} className="mx-auto px-5 py-4">
-        {/* E/E: Phonology & Phonics Review */}
-        {isEE && (
-          <Section title="Phonology & Phonics Review" color="#f59e0b">
-            <textarea
-              placeholder="Notes on vowel sounds review, CVC words, word family drills..."
-              value={session.phonology_notes || ''}
-              onChange={(e) => updateSessionField('phonology_notes', e.target.value)}
-              className="w-full min-h-20 px-3.5 py-2.5 rounded-lg text-sm resize-y"
-              style={{ border: '1px solid #cbd5e1', fontFamily: 'inherit', boxSizing: 'border-box' }}
-            />
-          </Section>
-        )}
+        {/* Phonology & Phonics Review */}
+        <Section title="Phonology & Phonics Review" color="#f59e0b">
+          <textarea
+            placeholder="Notes on vowel sounds review, CVC words, word family drills..."
+            value={session.phonology_notes || ''}
+            onChange={(e) => updateSessionField('phonology_notes', e.target.value)}
+            className="w-full min-h-20 px-3.5 py-2.5 rounded-lg text-sm resize-y"
+            style={{ border: '1px solid #cbd5e1', fontFamily: 'inherit', boxSizing: 'border-box' }}
+          />
+        </Section>
 
-        {/* E/E: Sight Words */}
-        {isEE && sightWordSection && (
+        {/* Sight Words */}
+        {sightWordSection && (
           <Section title="Sight Words — Fry First 100" color="#f59e0b" badge={swBadge}>
             <SightWordAssessment
               data={{
@@ -280,35 +278,65 @@ export default function CollectPage({ params }: { params: Promise<{ id: string }
               <div className="text-sm font-semibold mb-2" style={{ color: '#0369a1' }}>
                 Passage Running Record
               </div>
-              {((passageSection.data.reads || []) as { label: string; total_words: string; errors: string; time_seconds: number }[]).map(
-                (read, idx) => (
-                  <WCPMTimer
-                    key={idx}
-                    label={read.label}
-                    data={{
-                      total_words: read.total_words,
-                      errors: read.errors,
-                      time_seconds: read.time_seconds,
-                    }}
-                    onDataChange={(d) => {
-                      const reads = [
-                        ...((passageSection.data.reads || []) as { label: string; total_words: string; errors: string; time_seconds: number }[]),
-                      ];
-                      reads[idx] = { ...reads[idx], ...d };
-                      updateSectionData(passageSection.id, {
-                        ...passageSection.data,
-                        reads,
-                      });
-                    }}
-                  />
+              {hasPassageText ? (
+                // Interactive mode: passage text available
+                ((passageSection.data.reads || []) as { label: string; total_words: string; errors: string; time_seconds: number; error_words?: number[] }[]).map(
+                  (read, idx) => (
+                    <PassageReader
+                      key={idx}
+                      label={read.label}
+                      passageText={passageText}
+                      data={{
+                        total_words: read.total_words,
+                        errors: read.errors,
+                        time_seconds: read.time_seconds,
+                        error_words: read.error_words || [],
+                      }}
+                      onDataChange={(d) => {
+                        const reads = [
+                          ...((passageSection.data.reads || []) as { label: string; total_words: string; errors: string; time_seconds: number; error_words?: number[] }[]),
+                        ];
+                        reads[idx] = { ...reads[idx], ...d };
+                        updateSectionData(passageSection.id, {
+                          ...passageSection.data,
+                          reads,
+                        });
+                      }}
+                    />
+                  )
+                )
+              ) : (
+                // Manual mode: no passage text, use WCPMTimer
+                ((passageSection.data.reads || []) as { label: string; total_words: string; errors: string; time_seconds: number }[]).map(
+                  (read, idx) => (
+                    <WCPMTimer
+                      key={idx}
+                      label={read.label}
+                      data={{
+                        total_words: read.total_words,
+                        errors: read.errors,
+                        time_seconds: read.time_seconds,
+                      }}
+                      onDataChange={(d) => {
+                        const reads = [
+                          ...((passageSection.data.reads || []) as { label: string; total_words: string; errors: string; time_seconds: number }[]),
+                        ];
+                        reads[idx] = { ...reads[idx], ...d };
+                        updateSectionData(passageSection.id, {
+                          ...passageSection.data,
+                          reads,
+                        });
+                      }}
+                    />
+                  )
                 )
               )}
             </div>
           )}
         </Section>
 
-        {/* Comprehension (T/F only) */}
-        {isTF && comprehensionSection && (
+        {/* Comprehension */}
+        {comprehensionSection && (
           <Section title="Comprehension" color="#10b981">
             {(() => {
               const questions = (comprehensionSection.config as Record<string, unknown>)
@@ -322,16 +350,11 @@ export default function CollectPage({ params }: { params: Promise<{ id: string }
                 <div className="grid gap-3.5">
                   {Object.entries(questions).map(([key, question]) => {
                     if (!question) return null;
-                    const labelColors: Record<string, string> = {
-                      concrete: '#047857',
-                      inference: '#047857',
-                      evaluate: '#047857',
-                    };
                     return (
                       <div key={key}>
                         <div
                           className="text-xs font-semibold mb-1 capitalize"
-                          style={{ color: labelColors[key] || '#047857' }}
+                          style={{ color: '#047857' }}
                         >
                           {key}: {question}
                         </div>

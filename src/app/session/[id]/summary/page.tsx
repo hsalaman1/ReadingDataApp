@@ -29,7 +29,6 @@ export default function SummaryPage({ params }: { params: Promise<{ id: string }
       const secs = getSectionsForSession(sessionId);
       setSections(secs);
 
-      // Auto-generate report
       if (stu) {
         const r = sess.report || generateReport(sess, secs, stu);
         setReport(r);
@@ -44,9 +43,6 @@ export default function SummaryPage({ params }: { params: Promise<{ id: string }
       </div>
     );
   }
-
-  const isEE = student.reading_level === 'emergent_early';
-  const isTF = student.reading_level === 'transitional_fluent';
 
   const exportJSON = () => {
     const obj = { session, sections, report, generated_at: new Date().toISOString() };
@@ -92,7 +88,7 @@ export default function SummaryPage({ params }: { params: Promise<{ id: string }
 
         <div className="grid gap-2.5 mb-5">
           {/* Sight Words */}
-          {isEE && report.sections.sight_words && report.sections.sight_words.screened > 0 && (
+          {report.sections.sight_words && report.sections.sight_words.screened > 0 && (
             <div className={cardClass} style={cardStyle}>
               <div className="font-semibold text-sm text-slate-900 mb-2">
                 Sight Words — Fry First 100
@@ -246,11 +242,20 @@ export default function SummaryPage({ params }: { params: Promise<{ id: string }
                   </div>
                 )}
               </div>
+              {report.sections.passage.error_details && report.sections.passage.error_details.length > 0 && (
+                <div className="mt-2">
+                  {report.sections.passage.error_details.map((detail, i) => (
+                    <div key={i} className="text-xs text-red-800 mt-1">
+                      <strong>{detail.read_label} errors:</strong> {detail.error_words.join(', ')}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
           {/* Comprehension */}
-          {isTF && report.sections.comprehension && (
+          {report.sections.comprehension && (
             <div className={cardClass} style={cardStyle}>
               <div className="font-semibold text-sm text-slate-900 mb-2">Comprehension</div>
               {Object.entries(report.sections.comprehension.responses).map(([key, val]) =>

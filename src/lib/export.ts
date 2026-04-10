@@ -21,7 +21,7 @@ function downloadBlob(blob: Blob, filename: string) {
 }
 
 // Get error words from sections for "practice at home"
-function getPracticeWords(sections: SessionSection[]): string[] {
+function getPracticeWords(sections: SessionSection[], report?: SessionReport): string[] {
   const words: string[] = [];
   for (const section of sections) {
     const data = section.data as Record<string, unknown>;
@@ -42,6 +42,12 @@ function getPracticeWords(sections: SessionSection[]): string[] {
         const lastResult = results[results.length - 1];
         if (lastResult === 'incorrect') words.push(word);
       }
+    }
+  }
+  // Include passage error words from report
+  if (report?.sections.passage?.error_details) {
+    for (const detail of report.sections.passage.error_details) {
+      words.push(...detail.error_words);
     }
   }
   return [...new Set(words)];
@@ -109,7 +115,7 @@ export async function exportAsWord(
   detailed: boolean
 ): Promise<void> {
   const children: Paragraph[] = [];
-  const isEE = student.reading_level === 'emergent_early';
+
 
   if (!detailed) {
     // --- PARENT TAKE-HOME SUMMARY ---
@@ -229,7 +235,7 @@ export async function exportAsWord(
     children.push(new Paragraph({ children: [] }));
 
     // Practice at home
-    const practiceWords = getPracticeWords(sections);
+    const practiceWords = getPracticeWords(sections, report);
     if (practiceWords.length > 0) {
       children.push(
         new Paragraph({
@@ -277,7 +283,7 @@ export async function exportAsWord(
         spacing: { after: 200 },
         children: [
           new TextRun({
-            text: `${student.name} (${student.reading_level === 'emergent_early' ? 'E/E' : 'T/F'})  •  ${session.session_date}`,
+            text: `${student.name}  •  ${session.session_date}`,
             size: 22,
             color: '666666',
           }),
@@ -287,7 +293,7 @@ export async function exportAsWord(
     );
 
     // Sight Words
-    if (isEE && report.sections.sight_words && report.sections.sight_words.screened > 0) {
+    if (report.sections.sight_words && report.sections.sight_words.screened > 0) {
       const sw = report.sections.sight_words;
       children.push(
         new Paragraph({
@@ -438,6 +444,21 @@ export async function exportAsWord(
           })
         );
       }
+      if (report.sections.passage.error_details) {
+        for (const detail of report.sections.passage.error_details) {
+          if (detail.error_words.length > 0) {
+            children.push(
+              new Paragraph({
+                spacing: { before: 100 },
+                children: [
+                  new TextRun({ text: `${detail.read_label} — Error Words: `, bold: true, size: 20 }),
+                  new TextRun({ text: detail.error_words.join(', '), size: 20, color: 'dc2626' }),
+                ],
+              })
+            );
+          }
+        }
+      }
       children.push(new Paragraph({ children: [] }));
     }
 
@@ -571,7 +592,7 @@ export function exportAsPdf(
     y += 1;
   };
 
-  const isEE = student.reading_level === 'emergent_early';
+
 
   if (!detailed) {
     // --- PARENT TAKE-HOME ---
@@ -617,7 +638,7 @@ export function exportAsPdf(
     }
     y += 3;
 
-    const practiceWords = getPracticeWords(sections);
+    const practiceWords = getPracticeWords(sections, report);
     if (practiceWords.length > 0) {
       addHeading('Practice at Home');
       addText('Please practice reading these words with your child:');
@@ -634,10 +655,10 @@ export function exportAsPdf(
   } else {
     // --- DETAILED CLINICAL ---
     addTitle('Session Report — Detailed');
-    addSubtitle(`${student.name} (${isEE ? 'E/E' : 'T/F'})  •  ${session.session_date}`);
+    addSubtitle(`${student.name}  •  ${session.session_date}`);
     y += 4;
 
-    if (isEE && report.sections.sight_words && report.sections.sight_words.screened > 0) {
+    if (report.sections.sight_words && report.sections.sight_words.screened > 0) {
       const sw = report.sections.sight_words;
       addHeading('Sight Words — Fry First 100');
       addText(`Screening: ${sw.correct}/${sw.screened} correct (${Math.round((sw.correct / sw.screened) * 100)}%)`);
@@ -693,6 +714,15 @@ export function exportAsPdf(
         doc.setFont('helvetica', 'bold');
         addText(`Growth: ${g > 0 ? '+' : ''}${g} WCPM`);
         doc.setFont('helvetica', 'normal');
+      }
+      if (report.sections.passage.error_details) {
+        for (const detail of report.sections.passage.error_details) {
+          if (detail.error_words.length > 0) {
+            doc.setTextColor(200, 0, 0);
+            addText(`${detail.read_label} — Error Words: ${detail.error_words.join(', ')}`);
+            doc.setTextColor(0, 0, 0);
+          }
+        }
       }
       y += 3;
     }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { STUDENTS, READING_LEVEL_LABELS, READING_LEVEL_SHORT } from '@/lib/constants';
+import { STUDENTS } from '@/lib/constants';
 import { useRouter } from 'next/navigation';
 import { getUpcomingPlansForStudent } from '@/lib/storage';
 
@@ -54,20 +54,12 @@ export default function Home() {
                     </span>
                   )}
                 </div>
-                <div className="text-xs text-slate-500 mt-0.5">
-                  {READING_LEVEL_LABELS[student.reading_level]}
-                </div>
               </div>
               <div
-                className="px-3 py-1 rounded-full text-xs font-semibold"
-                style={{
-                  background:
-                    student.reading_level === 'emergent_early' ? '#fef3c7' : '#dbeafe',
-                  color:
-                    student.reading_level === 'emergent_early' ? '#92400e' : '#1e40af',
-                }}
+                className="text-sm font-semibold"
+                style={{ color: '#3b82f6' }}
               >
-                {READING_LEVEL_SHORT[student.reading_level]}
+                →
               </div>
             </button>
           ))}

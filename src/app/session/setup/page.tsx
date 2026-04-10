@@ -27,6 +27,7 @@ const defaultConfig: LessonPlanConfig = {
   passage_title: '',
   passage_skill: '',
   passage_level: '',
+  passage_text: '',
   ran_words: [],
   ran_phrases: [],
   comprehension_q1: '',
@@ -70,6 +71,7 @@ function SetupContent() {
         newConfig.passage_title = (c.passage_title as string) || '';
         newConfig.passage_skill = (c.skill as string) || '';
         newConfig.passage_level = (c.level as string) || '';
+        newConfig.passage_text = (c.passage_text as string) || '';
       }
       if (section.section_type === 'fluency_ran_words') {
         newConfig.ran_words = (c.words as string[]) || [];
@@ -93,10 +95,8 @@ function SetupContent() {
     const found = STUDENTS.find((s) => s.id === studentId);
     if (found) {
       setStudent(found);
-      // Check for available lesson plans
       const plans = getUpcomingPlansForStudent(found.id);
       setAvailablePlans(plans);
-      // Pre-populate from last session
       const lastSections = getLastSessionConfig(found.id);
       if (lastSections) {
         setConfig(populateFromSections(lastSections));
@@ -105,7 +105,7 @@ function SetupContent() {
   }, [studentId]);
 
   const loadPlan = (plan: LessonPlan) => {
-    setConfig(plan.config);
+    setConfig({ ...defaultConfig, ...plan.config });
     setSessionDate(plan.planned_date);
     setLoadedPlanId(plan.id);
   };
@@ -118,25 +118,22 @@ function SetupContent() {
     );
   }
 
-  const isEE = student.reading_level === 'emergent_early';
-  const isTF = student.reading_level === 'transitional_fluent';
+  const hasPassageText = Boolean(config.passage_text?.trim());
 
   const startSession = () => {
     const sessionId = uuidv4();
     const sections: SessionSection[] = [];
     let order = 0;
 
-    // For E/E: sight words section
-    if (isEE) {
-      sections.push({
-        id: uuidv4(),
-        session_id: sessionId,
-        section_type: 'sight_word_screening',
-        section_order: order++,
-        config: { word_list: 'fry_first_100', total_words: 100 },
-        data: {},
-      });
-    }
+    // Sight words section (for all students)
+    sections.push({
+      id: uuidv4(),
+      session_id: sessionId,
+      section_type: 'sight_word_screening',
+      section_order: order++,
+      config: { word_list: 'fry_first_100', total_words: 100 },
+      data: {},
+    });
 
     // Phonics Lesson 1
     if (config.phonics1_words.length > 0) {
@@ -199,6 +196,14 @@ function SetupContent() {
     }
 
     // Passage Running Record
+    const passageWords = hasPassageText
+      ? config.passage_text.split(/\s+/).filter(Boolean).length
+      : 0;
+
+    const readTemplate = hasPassageText
+      ? { total_words: String(passageWords), errors: '0', time_seconds: 0, error_words: [] as number[] }
+      : { total_words: '', errors: '', time_seconds: 0 };
+
     sections.push({
       id: uuidv4(),
       session_id: sessionId,
@@ -208,32 +213,31 @@ function SetupContent() {
         passage_title: config.passage_title,
         skill: config.passage_skill,
         level: config.passage_level,
+        passage_text: config.passage_text,
       },
       data: {
         reads: [
-          { label: '1st Read', total_words: '', errors: '', time_seconds: 0 },
-          { label: '2nd Read', total_words: '', errors: '', time_seconds: 0 },
+          { label: '1st Read', ...readTemplate },
+          { label: '2nd Read', ...readTemplate },
         ],
       },
     });
 
-    // Comprehension (T/F only)
-    if (isTF) {
-      sections.push({
-        id: uuidv4(),
-        session_id: sessionId,
-        section_type: 'comprehension',
-        section_order: order++,
-        config: {
-          questions: {
-            concrete: config.comprehension_q1,
-            inference: config.comprehension_q2,
-            evaluate: config.comprehension_q3,
-          },
+    // Comprehension (for all students)
+    sections.push({
+      id: uuidv4(),
+      session_id: sessionId,
+      section_type: 'comprehension',
+      section_order: order++,
+      config: {
+        questions: {
+          concrete: config.comprehension_q1,
+          inference: config.comprehension_q2,
+          evaluate: config.comprehension_q3,
         },
-        data: { responses: { concrete: '', inference: '', evaluate: '' } },
-      });
-    }
+      },
+      data: { responses: { concrete: '', inference: '', evaluate: '' } },
+    });
 
     // Vocabulary & Notes
     sections.push({
@@ -281,9 +285,6 @@ function SetupContent() {
           </button>
           <div className="text-right">
             <div className="font-heading text-lg text-slate-900">{student.name}</div>
-            <div className="text-xs text-slate-500">
-              {isEE ? 'Emergent & Early' : 'Transitional & Fluent'}
-            </div>
           </div>
         </div>
 
@@ -340,7 +341,6 @@ function SetupContent() {
         <SessionConfigForm
           config={config}
           onConfigChange={setConfig}
-          readingLevel={student.reading_level}
         />
 
         <button
